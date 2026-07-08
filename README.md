@@ -1,25 +1,20 @@
-# Business Suite Interactive Demo
+# Opsuite Demo - Real Frontend Interactions Patch
 
-A safe, public, front-end-only preview of a neutral business operations system.
+This patch keeps the public-safe frontend-only architecture, but makes visible controls actually change the demo state.
 
-## Latest update
+## What works after applying
 
-This version includes interactive demo behavior for the admin shell:
+- CRM Add Sample Lead adds a new lead to the CRM table and pipeline.
+- Generate Proposal changes a CRM lead stage to Proposal.
+- Review Sample Request removes one approval and updates approval metrics.
+- Simulate Stock In increases inventory quantity and updates movement logs.
+- Receive Items increases inventory quantity.
+- Create Sample PO adds a purchase order to transactions.
+- Post Receipt adds a collection transaction and increases sales total.
+- File Leave adds a new HR leave request to approvals.
+- Dashboard KPIs now reflect sample state changes.
+- Search results now reflect the current edited sample data.
+- Recent Activity records each interaction.
+- Reset Demo restores the default sample data.
 
-- Search bar filters sample records and opens matching modules
-- Notification bell opens a notification panel and supports Mark read
-- Date pill cycles demo reporting periods
-- Panel chevrons collapse and expand sections
-- Action buttons simulate workflows and add audit activity
-- Global toast feedback appears after interactions
-- Guided tutorial remains available with module highlights
-
-## Public safety
-
-No backend, no database, no original brand names, no private records, and no environment secrets are included.
-
-## Vercel
-
-Framework: Vite  
-Build command: `npm run build`  
-Output directory: `dist`
+Still safe for public sharing: no backend, no database, no secrets, no private data.
