@@ -1,29 +1,16 @@
-# Opsuite Demo — Public-Safe Admin System Preview
+# Opsuite Demo — Admin Shell Preview
 
-A neutral, frontend-only business system demo for GitHub and Vercel. It presents an admin-style workspace inspired by ERP/CRM operations while removing original branding, private data, backend code, databases, and credentials.
+Public-safe Vite + React demo for a neutral business operations system.
 
-## Included
-
-- Dashboard / command center
-- CRM preview
-- Projects preview
-- Inventory preview
-- Purchasing preview
-- Sales / POS preview
-- Accounting preview
-- HR & Payroll preview
-- Reports preview
-- Guided tutorial mode with section highlighting
-- Vercel Analytics component
+## Latest update
+- Admin-style shell layout with sidebar and dashboard modules.
+- Guided tutorial highlights specific modules one by one.
+- Tutorial coach now auto-positions away from the highlighted section so it does not block what the viewer is supposed to inspect.
 
 ## Safety
-
-This project is public-safe because it contains only sample data and frontend code. There is no real database, `.env` secrets, Laravel backend, original brand assets, or production logic.
-
-## Deploy
-
-Use Vercel with:
-
-- Framework: Vite
-- Build command: `npm run build`
-- Output directory: `dist`
+- Frontend-only demo.
+- No Laravel backend.
+- No database.
+- No private records.
+- No original branding.
+- Safe for GitHub and Vercel public deployment.

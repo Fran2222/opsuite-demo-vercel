@@ -254,19 +254,85 @@ const guideSteps = [
 
 function Tutorial({ onClose, navigate }) {
   const [step, setStep] = useState(0)
+  const [coachStyle, setCoachStyle] = useState({})
   const current = guideSteps[step]
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(value, max))
+
+  function positionCoach(target) {
+    if (!target) return setCoachStyle({})
+
+    const rect = target.getBoundingClientRect()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const gap = 18
+    const margin = 18
+    const coachW = Math.min(420, vw - margin * 2)
+    const coachH = window.innerWidth <= 760 ? 250 : 245
+
+    if (window.innerWidth <= 760) {
+      setCoachStyle({ left: 14, right: 14, bottom: 14, top: 'auto', transform: 'none' })
+      return
+    }
+
+    let left
+    let top
+    let placement = 'side'
+    const wideTarget = rect.width > vw * 0.48
+
+    if (wideTarget) {
+      placement = 'stacked'
+      left = clamp(rect.left + rect.width / 2 - coachW / 2, margin, vw - coachW - margin)
+      if (rect.bottom + gap + coachH <= vh - margin) {
+        top = rect.bottom + gap
+      } else {
+        top = clamp(rect.top - gap - coachH, margin, vh - coachH - margin)
+      }
+    } else if (rect.right + gap + coachW <= vw - margin) {
+      left = rect.right + gap
+      top = clamp(rect.top + rect.height / 2 - coachH / 2, margin, vh - coachH - margin)
+    } else if (rect.left - gap - coachW >= margin) {
+      left = rect.left - gap - coachW
+      top = clamp(rect.top + rect.height / 2 - coachH / 2, margin, vh - coachH - margin)
+    } else {
+      placement = 'stacked'
+      left = clamp(rect.left + rect.width / 2 - coachW / 2, margin, vw - coachW - margin)
+      top = rect.bottom + gap + coachH <= vh - margin
+        ? rect.bottom + gap
+        : clamp(rect.top - gap - coachH, margin, vh - coachH - margin)
+    }
+
+    setCoachStyle({ left, top, right: 'auto', bottom: 'auto', width: coachW, transform: 'none', '--tour-placement': placement })
+  }
 
   useEffect(() => {
     if (current.route) navigate(current.route)
-    const timer = setTimeout(() => {
+
+    let firstTimer
+    let secondTimer
+    const updateStep = () => {
       document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'))
       const target = document.querySelector(`[data-tour="${current.target}"]`)
       if (target) {
         target.classList.add('tour-highlight')
         target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })
+        positionCoach(target)
+        secondTimer = setTimeout(() => positionCoach(target), 430)
       }
-    }, current.route ? 180 : 30)
-    return () => clearTimeout(timer)
+    }
+
+    firstTimer = setTimeout(updateStep, current.route ? 180 : 30)
+    const onResize = () => {
+      const target = document.querySelector(`[data-tour="${current.target}"]`)
+      positionCoach(target)
+    }
+    window.addEventListener('resize', onResize)
+
+    return () => {
+      clearTimeout(firstTimer)
+      clearTimeout(secondTimer)
+      window.removeEventListener('resize', onResize)
+    }
   }, [step])
 
   function closeTour() {
@@ -285,7 +351,7 @@ function Tutorial({ onClose, navigate }) {
 
   return <>
     <div className="tour-dim" onClick={closeTour} />
-    <div className="tour-coach">
+    <div className="tour-coach smart-position" style={coachStyle}>
       <button className="close" onClick={closeTour}><X size={18}/></button>
       <small>Guided demo • Step {step + 1} of {guideSteps.length}</small>
       <h2>{current.title}</h2>
