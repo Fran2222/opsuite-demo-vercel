@@ -145,6 +145,7 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [toast, setToast] = useState('')
+  const [modal, setModal] = useState(null)
 
   useEffect(() => {
     const onPop = () => setState(s => ({ ...s, route: routeFromPath() }))
@@ -173,8 +174,13 @@ function App() {
     window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
   }
 
+  function openModal(title, subtitle, rows = []) {
+    setModal({ title, subtitle, rows })
+  }
+
   function handleDemoAction(text) {
     addActivity(text)
+    openModal('Demo action completed', text, [{ label: 'Result', value: 'The sample workspace has been updated or logged in Recent Activity.' }])
   }
 
   const data = useMemo(() => ({
@@ -184,7 +190,9 @@ function App() {
     approvals: state.approvals || approvals,
     transactions: state.transactions || transactions,
     people: state.people || people,
-    movementLog: state.movementLog || freshData().movementLog
+    movementLog: state.movementLog || freshData().movementLog,
+    revenue: state.revenue || 84500,
+    completed: state.completed || 38
   }), [state])
 
   function reviewApproval() {
@@ -206,13 +214,18 @@ function App() {
     const nextNo = (data.leads.length + 1).toString().padStart(2, '0')
     const lead = { company: `Sample Client ${nextNo}`, owner: 'Sales Team', stage: 'New Lead', value: `₱${(65000 + data.leads.length * 8500).toLocaleString()}`, status: data.leads.length % 2 ? 'Medium' : 'High' }
     update(prev => ({ ...prev, leads: [lead, ...data.leads], notices: (prev.notices || 0) + 1, activity: [`${lead.company} added to CRM pipeline.`, ...prev.activity].slice(0, 6) }))
-    setToast(`${lead.company} added to CRM.`); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
+    setToast(`${lead.company} added to CRM.`); openModal('New lead created', `${lead.company} has been added to the CRM pipeline.`, [
+      { label: 'Client', value: lead.company }, { label: 'Stage', value: lead.stage }, { label: 'Value', value: lead.value }, { label: 'Priority', value: lead.status }
+    ]); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
   }
 
   function createFollowup() {
     const lead = data.leads[0]
     if (!lead) return addActivity('No CRM lead available for follow-up.')
     addActivity(`Follow-up task scheduled for ${lead.company}.`)
+    openModal('Follow-up scheduled', `A sample follow-up task was created for ${lead.company}.`, [
+      { label: 'Owner', value: lead.owner }, { label: 'Due', value: 'Tomorrow, 9:00 AM' }, { label: 'Task', value: 'Call client and confirm requirements' }
+    ])
   }
 
   function generateProposal() {
@@ -220,13 +233,17 @@ function App() {
     if (idx < 0) return addActivity('All sample leads are already in proposal stage.')
     const nextLeads = data.leads.map((lead, i) => i === idx ? { ...lead, stage: 'Proposal', status: 'High' } : lead)
     update(prev => ({ ...prev, leads: nextLeads, activity: [`Proposal generated for ${data.leads[idx].company}; stage changed to Proposal.`, ...prev.activity].slice(0, 6) }))
-    setToast('CRM stage updated to Proposal.'); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
+    setToast('CRM stage updated to Proposal.'); openModal('Proposal generated', `${data.leads[idx].company} moved to Proposal stage.`, [
+      { label: 'Client', value: data.leads[idx].company }, { label: 'Status', value: 'Proposal Draft Created' }, { label: 'Next Step', value: 'Send quotation for approval' }
+    ]); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
   }
 
   function updateMilestone() {
     const nextProjects = data.projects.map((project, i) => i === 0 ? { ...project, progress: Math.min(100, project.progress + 8), status: project.progress + 8 >= 100 ? 'Completed' : 'On Track' } : project)
     update(prev => ({ ...prev, projects: nextProjects, activity: [`${data.projects[0].name} moved to ${nextProjects[0].progress}% progress.`, ...prev.activity].slice(0, 6) }))
-    setToast('Project progress updated.'); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
+    setToast('Project progress updated.'); openModal('Project milestone updated', `${data.projects[0].name} progress changed to ${nextProjects[0].progress}%.`, [
+      { label: 'Project', value: data.projects[0].name }, { label: 'Progress', value: `${nextProjects[0].progress}%` }, { label: 'Status', value: nextProjects[0].status }
+    ]); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
   }
 
   function stockIn() {
@@ -236,12 +253,18 @@ function App() {
     const nextStock = data.stock.map((item, i) => i === targetIndex ? { ...item, qty: item.qty + 10 } : item)
     const movement = { a: 'Stock In', b: `+10 ${target.item}` }
     update(prev => ({ ...prev, stock: nextStock, movementLog: [movement, ...data.movementLog].slice(0, 5), activity: [`Received 10 units of ${target.item}. Quantity is now ${target.qty + 10}.`, ...prev.activity].slice(0, 6) }))
-    setToast(`${target.item} stock increased by 10.`); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
+    setToast(`${target.item} stock increased by 10.`); openModal('Stock-in posted', `${target.item} was received into inventory.`, [
+      { label: 'SKU', value: target.sku }, { label: 'Previous Qty', value: target.qty }, { label: 'New Qty', value: target.qty + 10 }, { label: 'Warehouse', value: target.warehouse }
+    ]); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
   }
 
   function refreshAlerts() {
-    const low = data.stock.filter(item => item.qty < item.min).length
+    const lowItems = data.stock.filter(item => item.qty < item.min)
+    const low = lowItems.length
     addActivity(`Inventory alerts refreshed: ${low} item${low === 1 ? '' : 's'} below minimum.`)
+    openModal('Inventory alert check', low ? 'These sample items are still below minimum stock.' : 'All sample items are above minimum stock.',
+      lowItems.length ? lowItems.map(item => ({ label: item.sku, value: `${item.item} — ${item.qty}/${item.min}` })) : [{ label: 'Status', value: 'No low-stock item' }]
+    )
   }
 
   function createPO() {
@@ -249,31 +272,101 @@ function App() {
     const ref = `PO-2026-${String(data.transactions.length + 41).padStart(3, '0')}`
     const transaction = { ref, type: 'Purchase Order', party: approval ? approval.requester : 'Operations', amount: approval ? approval.amount : '₱15,000', status: 'Created' }
     update(prev => ({ ...prev, transactions: [transaction, ...data.transactions], activity: [`${ref} created from sample procurement workflow.`, ...prev.activity].slice(0, 6) }))
-    setToast(`${ref} added to transaction list.`); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
+    setToast(`${ref} added to transaction list.`); openModal('Purchase order created', `${ref} has been added to the transaction register.`, [
+      { label: 'Reference', value: ref }, { label: 'Supplier/Team', value: transaction.party }, { label: 'Amount', value: transaction.amount }, { label: 'Status', value: transaction.status }
+    ]); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
   }
 
   function receiveItems() {
     const nextStock = data.stock.map((item, i) => i === 1 ? { ...item, qty: item.qty + 4 } : item)
     update(prev => ({ ...prev, stock: nextStock, movementLog: [{ a: 'Receiving', b: '+4 Access Point Unit' }, ...data.movementLog].slice(0, 5), activity: ['Received 4 Access Point Units from sample PO.', ...prev.activity].slice(0, 6) }))
-    setToast('Receiving posted; inventory updated.'); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
+    setToast('Receiving posted; inventory updated.'); openModal('Receiving posted', 'Sample receiving increased Access Point Unit stock.', [
+      { label: 'Item', value: 'Access Point Unit' }, { label: 'Received', value: '+4 units' }, { label: 'New Qty', value: nextStock[1]?.qty ?? 'Updated' }
+    ]); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
   }
 
   function postReceipt() {
     const ref = `OR-2026-${String(data.transactions.length + 145).padStart(3, '0')}`
     const transaction = { ref, type: 'Collection', party: data.leads[0]?.company || 'Sample Client', amount: '₱12,000', status: 'Posted' }
     update(prev => ({ ...prev, revenue: (prev.revenue || 0) + 12000, transactions: [transaction, ...data.transactions], completed: (prev.completed || 38) + 1, activity: [`${ref} posted; sales total increased by ₱12,000.`, ...prev.activity].slice(0, 6) }))
-    setToast('Receipt posted and sales total updated.'); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
+    setToast('Receipt posted and sales total updated.'); openModal('Receipt posted', `${ref} has been posted and reflected in Sales Today.`, [
+      { label: 'Reference', value: ref }, { label: 'Customer', value: transaction.party }, { label: 'Amount', value: transaction.amount }, { label: 'Status', value: transaction.status }
+    ]); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
   }
 
   function fileLeave() {
     const leave = { type: 'Leave Request', ref: `LV-2026-${String(103 + data.approvals.length).padStart(3, '0')}`, requester: 'People Operations', amount: '1 day', status: 'Pending' }
     update(prev => ({ ...prev, approvals: [leave, ...data.approvals], notices: (prev.notices || 0) + 1, activity: [`${leave.ref} filed and added to approval queue.`, ...prev.activity].slice(0, 6) }))
-    setToast('Leave request added to approvals.'); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
+    setToast('Leave request added to approvals.'); openModal('Leave request filed', `${leave.ref} was added to the approval queue.`, [
+      { label: 'Reference', value: leave.ref }, { label: 'Requester', value: leave.requester }, { label: 'Duration', value: leave.amount }, { label: 'Status', value: leave.status }
+    ]); window.clearTimeout(window.__opsuiteToastTimer); window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
+  }
+
+  function previewInvoice() {
+    const latest = data.transactions[0]
+    if (!latest) return addActivity('No transaction available for invoice preview.')
+    openModal('Invoice / receipt preview', 'This is a frontend-only preview generated from the latest transaction.', [
+      { label: 'Reference', value: latest.ref }, { label: 'Type', value: latest.type }, { label: 'Party', value: latest.party }, { label: 'Amount', value: latest.amount }, { label: 'Status', value: latest.status }
+    ])
+    addActivity(`Opened preview for ${latest.ref}.`)
+  }
+
+  function openReport(name) {
+    const rows = name === 'Trial Balance'
+      ? [{ label: 'Cash', value: '₱120,000' }, { label: 'Receivables', value: '₱42,000' }, { label: 'Payables', value: '₱11,200' }]
+      : name === 'Income Statement'
+        ? [{ label: 'Sales', value: `₱${(state.revenue || 84500).toLocaleString()}` }, { label: 'Expenses', value: '₱18,400' }, { label: 'Net Preview', value: '₱66,100' }]
+        : [{ label: 'Assets', value: '₱420,000' }, { label: 'Liabilities', value: '₱95,000' }, { label: 'Equity', value: '₱325,000' }]
+    openModal(`${name} preview`, 'Generated from safe sample data only.', rows)
+    addActivity(`${name} preview opened.`)
+  }
+
+  function viewPayroll() {
+    openModal('Payroll preview', 'Sample payroll summary for the current period.', [
+      { label: 'Employees', value: data.people.length }, { label: 'Present Today', value: data.people.filter(p => p.status === 'Present').length }, { label: 'Draft Payroll', value: 'Ready for review' }
+    ])
+    addActivity('Payroll preview opened.')
+  }
+
+  function evaluationCenter() {
+    openModal('Evaluation center preview', 'Sample performance evaluation workflow.', [
+      { label: 'Forms', value: '2 active' }, { label: 'Pending Reviews', value: '4 employees' }, { label: 'Status', value: 'Demo only' }
+    ])
+    addActivity('Evaluation center preview opened.')
+  }
+
+  function generateReport() {
+    openModal('Management report generated', 'A sample management snapshot was generated from the current demo state.', [
+      { label: 'Leads', value: data.leads.length }, { label: 'Projects', value: data.projects.length }, { label: 'Low Stock', value: data.stock.filter(s=>s.qty<s.min).length }, { label: 'Revenue', value: `₱${(state.revenue || 84500).toLocaleString()}` }
+    ])
+    addActivity('Management report generated from current sample data.')
+  }
+
+  function exportPreview() {
+    openModal('Export preview prepared', 'A sample export file would be generated in a production system.', [
+      { label: 'Format', value: 'PDF / Excel' }, { label: 'Records', value: 'Current demo view' }, { label: 'Security', value: 'No private data included' }
+    ])
+    addActivity('Report list exported as sample preview.')
+  }
+
+  function filterToday() {
+    openModal("Today's task filter", "Only today's sample tasks are displayed in this preview.", [
+      { label: 'Prepare quotation', value: 'Due today' }, { label: 'Review documents', value: '2 pending' }, { label: 'Update milestone', value: 'Active' }
+    ])
+    addActivity("Task queue filtered to today's activities.")
+  }
+
+  function refreshQueue() {
+    openModal('Approval queue refreshed', `${data.approvals.length} request${data.approvals.length === 1 ? '' : 's'} currently waiting.`,
+      data.approvals.length ? data.approvals.map(a => ({ label: a.ref, value: `${a.type} • ${a.status}` })) : [{ label: 'Status', value: 'No pending approvals' }]
+    )
+    addActivity('Approval queue refreshed.')
   }
 
   const actions = {
     reviewApproval, addLead, createFollowup, generateProposal, updateMilestone,
-    stockIn, refreshAlerts, createPO, receiveItems, postReceipt, fileLeave, addActivity
+    stockIn, refreshAlerts, createPO, receiveItems, postReceipt, fileLeave, addActivity,
+    previewInvoice, openReport, viewPayroll, evaluationCenter, generateReport, exportPreview, filterToday, refreshQueue
   }
 
   function cycleMonth() {
@@ -360,6 +453,7 @@ function App() {
       {state.sidebarOpen && <button className="overlay" onClick={() => update({ sidebarOpen: false })} />}
       <button className="floating-tour" onClick={() => setTour(true)}><Gauge size={17}/> Guide</button>
       {tour && <Tutorial onClose={() => setTour(false)} navigate={navigate}/>}
+      {modal && <DemoModal modal={modal} onClose={() => setModal(null)} />}
       {toast && <div className="demo-toast"><CheckCircle2 size={17}/>{toast}</div>}
       <Analytics />
     </div>
@@ -428,13 +522,29 @@ function CrmPage({ data, actions }) {
   </div>
 }
 
-function ProjectsPage({ data, actions }){return <div className="two-column"><Panel title="Project Board" subtitle="Delivery overview" className="span-2" tourId="module-main"><ProgressList items={data.projects}/></Panel><Panel title="Tasks Today" subtitle="Sample task queue"><List rows={[{a:'Prepare quotation',b:'Due today'},{a:'Review documents',b:'2 pending'},{a:'Update milestone',b:'Active'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/><button className="primary-action" onClick={actions.updateMilestone}>Update Milestone</button><button className="soft-action" onClick={()=>actions.addActivity('Task queue filtered to today\'s activities.')}>Filter Today</button></Panel></div>}
+function ProjectsPage({ data, actions }){return <div className="two-column"><Panel title="Project Board" subtitle="Delivery overview" className="span-2" tourId="module-main"><ProgressList items={data.projects}/></Panel><Panel title="Tasks Today" subtitle="Sample task queue"><List rows={[{a:'Prepare quotation',b:'Due today'},{a:'Review documents',b:'2 pending'},{a:'Update milestone',b:'Active'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/><button className="primary-action" onClick={actions.updateMilestone}>Update Milestone</button><button className="soft-action" onClick={actions.filterToday}>Filter Today</button></Panel></div>}
 function InventoryPage({ data, actions }){return <div className="two-column"><Panel title="Inventory List" subtitle="Warehouse and stock movement" className="span-2" tourId="module-main"><DataTable headers={['SKU','Item','Warehouse','Qty','Min']} rows={data.stock.map(s=>[s.sku,s.item,s.warehouse,s.qty,s.min])}/></Panel><Panel title="Movement Preview" subtitle="Sample transactions"><List rows={data.movementLog} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/><button className="primary-action" onClick={actions.stockIn}>Simulate Stock In</button><button className="soft-action" onClick={actions.refreshAlerts}>Refresh Alerts</button></Panel></div>}
-function PurchasingPage({data, actions}){return <div className="two-column"><Panel title="Purchase Requests" subtitle="Approval and procurement queue" className="span-2" tourId="module-main"><DataTable headers={['Type','Reference','Requester','Amount','Status']} rows={data.approvals.map(a=>[a.type,a.ref,a.requester,a.amount,a.status])}/></Panel><Panel title="Procurement Actions" subtitle="Demo controls"><button className="primary-action" onClick={actions.createPO}>Create Sample PO</button><button className="soft-action" onClick={actions.receiveItems}>Receive Items</button><button className="soft-action" onClick={()=>actions.addActivity('Approval queue refreshed.')}>Refresh Queue</button></Panel></div>}
-function SalesPage({ data, actions }){return <div className="two-column"><Panel title="Sales Register" subtitle="POS, invoices, and collections" className="span-2" tourId="module-main"><DataTable headers={['Ref','Type','Customer','Amount','Status']} rows={data.transactions.map(t=>[t.ref,t.type,t.party,t.amount,t.status])}/></Panel><Panel title="Sales Summary" subtitle="Today"><Metric label="Collections" value="₱84.5K" note="Sample figure" icon={CreditCard}/><button className="primary-action" onClick={actions.postReceipt}>Post Receipt</button><button className="soft-action" onClick={()=>actions.addActivity('Invoice preview opened for the latest transaction.')}>Preview Invoice</button></Panel></div>}
-function AccountingPage({ data, actions }){return <div className="two-column"><Panel title="Accounting Overview" subtitle="Cash movement and open items" className="span-2" tourId="module-main"><DataTable headers={['Ref','Type','Party','Amount','Status']} rows={data.transactions.map(t=>[t.ref,t.type,t.party,t.amount,t.status])}/></Panel><Panel title="Reports Ready" subtitle="Preview"><button className="soft-action" onClick={()=>actions.addActivity('Trial Balance preview opened.')}>Trial Balance</button><button className="soft-action" onClick={()=>actions.addActivity('Income Statement preview opened.')}>Income Statement</button><button className="soft-action" onClick={()=>actions.addActivity('Balance Sheet preview opened.')}>Balance Sheet</button></Panel></div>}
-function HrPage({ data, actions }){return <div className="two-column"><Panel title="People Operations" subtitle="Attendance, leave, and payroll preview" className="span-2" tourId="module-main"><DataTable headers={['Name','Department','Status','Note']} rows={data.people.map(p=>[p.name,p.dept,p.status,p.note])}/></Panel><Panel title="HR Actions" subtitle="Sample workflow"><button className="soft-action" onClick={actions.fileLeave}>File Leave</button><button className="soft-action" onClick={()=>actions.addActivity('Payslip preview opened.')}>View Payroll</button><button className="soft-action" onClick={()=>actions.addActivity('Evaluation center preview opened.')}>Evaluation Center</button></Panel></div>}
-function ReportsPage({ data, actions }){return <div className="two-column"><Panel title="Management Reports" subtitle="Business snapshots" tourId="module-main"><div className="report-grid"><Metric label="Revenue" value="₱84.5K" note="Today" icon={BarChart3}/><Metric label="Projects" value={data.projects.length} note="Ongoing" icon={ClipboardList}/><Metric label="Stock Alerts" value={data.stock.filter(s=>s.qty<s.min).length} note="Low stock" icon={Boxes}/><Metric label="Employees" value={data.people.length} note="Sample count" icon={Users}/></div><button className="primary-action" onClick={()=>actions.addActivity('Management report generated from current sample data.')}>Generate Report</button></Panel><Panel title="Report List" subtitle="Available previews"><List rows={[{a:'Sales Summary',b:'Daily'},{a:'Inventory Valuation',b:'Warehouse'},{a:'HR Attendance',b:'Cutoff'},{a:'Accounting Snapshot',b:'Monthly'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/><button className="soft-action" onClick={()=>actions.addActivity('Report list exported as sample preview.')}>Export Preview</button></Panel></div>}
+function PurchasingPage({data, actions}){return <div className="two-column"><Panel title="Purchase Requests" subtitle="Approval and procurement queue" className="span-2" tourId="module-main"><DataTable headers={['Type','Reference','Requester','Amount','Status']} rows={data.approvals.map(a=>[a.type,a.ref,a.requester,a.amount,a.status])}/></Panel><Panel title="Procurement Actions" subtitle="Demo controls"><button className="primary-action" onClick={actions.createPO}>Create Sample PO</button><button className="soft-action" onClick={actions.receiveItems}>Receive Items</button><button className="soft-action" onClick={actions.refreshQueue}>Refresh Queue</button></Panel></div>}
+function SalesPage({ data, actions }){return <div className="two-column"><Panel title="Sales Register" subtitle="POS, invoices, and collections" className="span-2" tourId="module-main"><DataTable headers={['Ref','Type','Customer','Amount','Status']} rows={data.transactions.map(t=>[t.ref,t.type,t.party,t.amount,t.status])}/></Panel><Panel title="Sales Summary" subtitle="Today"><Metric label="Collections" value={`₱${((data.revenue || 84500)/1000).toFixed(1)}K`} note="Live sample total" icon={CreditCard}/><button className="primary-action" onClick={actions.postReceipt}>Post Receipt</button><button className="soft-action" onClick={actions.previewInvoice}>Preview Invoice</button></Panel></div>}
+function AccountingPage({ data, actions }){return <div className="two-column"><Panel title="Accounting Overview" subtitle="Cash movement and open items" className="span-2" tourId="module-main"><DataTable headers={['Ref','Type','Party','Amount','Status']} rows={data.transactions.map(t=>[t.ref,t.type,t.party,t.amount,t.status])}/></Panel><Panel title="Reports Ready" subtitle="Preview"><button className="soft-action" onClick={()=>actions.openReport('Trial Balance')}>Trial Balance</button><button className="soft-action" onClick={()=>actions.openReport('Income Statement')}>Income Statement</button><button className="soft-action" onClick={()=>actions.openReport('Balance Sheet')}>Balance Sheet</button></Panel></div>}
+function HrPage({ data, actions }){return <div className="two-column"><Panel title="People Operations" subtitle="Attendance, leave, and payroll preview" className="span-2" tourId="module-main"><DataTable headers={['Name','Department','Status','Note']} rows={data.people.map(p=>[p.name,p.dept,p.status,p.note])}/></Panel><Panel title="HR Actions" subtitle="Sample workflow"><button className="soft-action" onClick={actions.fileLeave}>File Leave</button><button className="soft-action" onClick={actions.viewPayroll}>View Payroll</button><button className="soft-action" onClick={actions.evaluationCenter}>Evaluation Center</button></Panel></div>}
+function ReportsPage({ data, actions }){return <div className="two-column"><Panel title="Management Reports" subtitle="Business snapshots" tourId="module-main"><div className="report-grid"><Metric label="Revenue" value={`₱${((data.revenue || 84500)/1000).toFixed(1)}K`} note="Today" icon={BarChart3}/><Metric label="Projects" value={data.projects.length} note="Ongoing" icon={ClipboardList}/><Metric label="Stock Alerts" value={data.stock.filter(s=>s.qty<s.min).length} note="Low stock" icon={Boxes}/><Metric label="Employees" value={data.people.length} note="Sample count" icon={Users}/></div><button className="primary-action" onClick={actions.generateReport}>Generate Report</button></Panel><Panel title="Report List" subtitle="Available previews"><List rows={[{a:'Sales Summary',b:'Daily'},{a:'Inventory Valuation',b:'Warehouse'},{a:'HR Attendance',b:'Cutoff'},{a:'Accounting Snapshot',b:'Monthly'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/><button className="soft-action" onClick={actions.exportPreview}>Export Preview</button></Panel></div>}
+
+
+function DemoModal({ modal, onClose }) {
+  return <div className="modal-backdrop" onClick={onClose}>
+    <section className="demo-modal" onClick={e => e.stopPropagation()}>
+      <button className="modal-close" onClick={onClose}><X size={18}/></button>
+      <small>Interactive preview</small>
+      <h2>{modal.title}</h2>
+      <p>{modal.subtitle}</p>
+      <div className="modal-grid">
+        {(modal.rows || []).map((row, i) => <div className="modal-row" key={i}><span>{row.label}</span><strong>{row.value}</strong></div>)}
+      </div>
+      <button className="primary-action modal-ok" onClick={onClose}>Continue Demo</button>
+    </section>
+  </div>
+}
 
 function Panel({ title, subtitle, children, className='', tourId }) {
   const [collapsed, setCollapsed] = useState(false)

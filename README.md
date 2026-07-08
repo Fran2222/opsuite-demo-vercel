@@ -1,20 +1,22 @@
-# Opsuite Demo - Real Frontend Interactions Patch
+# Opsuite Demo — Full Interaction Patch
 
-This patch keeps the public-safe frontend-only architecture, but makes visible controls actually change the demo state.
+Public-safe Vite + React demo for the business suite prototype. This version improves client demo feel by making visible controls update sample data, open contextual previews, and record actions in the activity feed.
 
-## What works after applying
+## Included interactions
 
-- CRM Add Sample Lead adds a new lead to the CRM table and pipeline.
-- Generate Proposal changes a CRM lead stage to Proposal.
-- Review Sample Request removes one approval and updates approval metrics.
-- Simulate Stock In increases inventory quantity and updates movement logs.
-- Receive Items increases inventory quantity.
-- Create Sample PO adds a purchase order to transactions.
-- Post Receipt adds a collection transaction and increases sales total.
-- File Leave adds a new HR leave request to approvals.
-- Dashboard KPIs now reflect sample state changes.
-- Search results now reflect the current edited sample data.
-- Recent Activity records each interaction.
-- Reset Demo restores the default sample data.
+- Search dropdown opens module/sample record context.
+- Notification bell and mark-read action work.
+- Date period cycles demo months.
+- Sidebar module navigation works.
+- Guide tutorial highlights specific modules.
+- CRM actions add leads, create follow-ups, and move leads to Proposal.
+- Project actions increase progress and show an action preview.
+- Inventory stock-in changes quantities and movement logs.
+- Purchasing creates POs and receiving updates stock.
+- Sales post receipt updates register and revenue; invoice preview opens details.
+- Accounting report buttons open report previews.
+- HR buttons file leave and open payroll/evaluation previews.
+- Reports generate/export preview actions.
+- Reset Demo restores the sample state.
 
-Still safe for public sharing: no backend, no database, no secrets, no private data.
+No original branding, no database, no backend, no private data.
