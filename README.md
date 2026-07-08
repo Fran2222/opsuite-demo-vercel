@@ -1,16 +1,25 @@
-# Opsuite Demo — Admin Shell Preview
+# Business Suite Interactive Demo
 
-Public-safe Vite + React demo for a neutral business operations system.
+A safe, public, front-end-only preview of a neutral business operations system.
 
 ## Latest update
-- Admin-style shell layout with sidebar and dashboard modules.
-- Guided tutorial highlights specific modules one by one.
-- Tutorial coach now auto-positions away from the highlighted section so it does not block what the viewer is supposed to inspect.
 
-## Safety
-- Frontend-only demo.
-- No Laravel backend.
-- No database.
-- No private records.
-- No original branding.
-- Safe for GitHub and Vercel public deployment.
+This version includes interactive demo behavior for the admin shell:
+
+- Search bar filters sample records and opens matching modules
+- Notification bell opens a notification panel and supports Mark read
+- Date pill cycles demo reporting periods
+- Panel chevrons collapse and expand sections
+- Action buttons simulate workflows and add audit activity
+- Global toast feedback appears after interactions
+- Guided tutorial remains available with module highlights
+
+## Public safety
+
+No backend, no database, no original brand names, no private records, and no environment secrets are included.
+
+## Vercel
+
+Framework: Vite  
+Build command: `npm run build`  
+Output directory: `dist`

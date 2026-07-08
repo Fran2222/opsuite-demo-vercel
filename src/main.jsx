@@ -58,6 +58,25 @@ const people = [
   { name: 'Project Coordinator', dept: 'Projects', status: 'Present', note: '8:15 AM' }
 ]
 
+
+const months = ['July 2026', 'August 2026', 'September 2026']
+const allSearchRecords = [
+  ...leads.map(item => ({ title: item.company, meta: `CRM • ${item.stage} • ${item.value}`, route: 'crm' })),
+  ...projects.map(item => ({ title: item.name, meta: `Projects • ${item.progress}% • ${item.status}`, route: 'projects' })),
+  ...stock.map(item => ({ title: item.item, meta: `Inventory • ${item.sku} • ${item.qty}/${item.min}`, route: 'inventory' })),
+  ...approvals.map(item => ({ title: item.type, meta: `Approval • ${item.ref} • ${item.amount}`, route: 'purchasing' })),
+  ...transactions.map(item => ({ title: item.ref, meta: `${item.type} • ${item.party} • ${item.amount}`, route: item.type === 'Supplier Bill' ? 'accounting' : 'sales' })),
+  ...people.map(item => ({ title: item.name, meta: `HR • ${item.dept} • ${item.status}`, route: 'hr' })),
+  { title: 'Sales Summary', meta: 'Reports • Daily management report', route: 'reports' },
+  { title: 'Trial Balance', meta: 'Accounting • Financial report preview', route: 'accounting' },
+  { title: 'Inventory Valuation', meta: 'Reports • Warehouse valuation', route: 'reports' }
+]
+const notificationSeed = [
+  'Purchase request needs review.',
+  'Inventory item dropped below minimum stock.',
+  'New CRM lead added to sample pipeline.'
+]
+
 function initialState() {
   try {
     const saved = localStorage.getItem('business-suite-demo-state')
@@ -67,6 +86,7 @@ function initialState() {
     route: routeFromPath(),
     sidebarOpen: false,
     notices: 3,
+    month: 'July 2026',
     revenue: 84500,
     completed: 38,
     activity: [
@@ -88,6 +108,9 @@ function routeFromPath() {
 function App() {
   const [state, setState] = useState(initialState)
   const [tour, setTour] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [toast, setToast] = useState('')
 
   useEffect(() => {
     const onPop = () => setState(s => ({ ...s, route: routeFromPath() }))
@@ -111,7 +134,27 @@ function App() {
 
   function addActivity(text) {
     update(prev => ({ ...prev, activity: [text, ...prev.activity].slice(0, 6) }))
+    setToast(text)
+    window.clearTimeout(window.__opsuiteToastTimer)
+    window.__opsuiteToastTimer = window.setTimeout(() => setToast(''), 2600)
   }
+
+  function handleDemoAction(text) {
+    addActivity(text)
+  }
+
+  function cycleMonth() {
+    const currentIndex = months.indexOf(state.month || months[0])
+    const nextMonth = months[(currentIndex + 1) % months.length]
+    update({ month: nextMonth })
+    addActivity(`Dashboard period changed to ${nextMonth}.`)
+  }
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return []
+    return allSearchRecords.filter(item => `${item.title} ${item.meta}`.toLowerCase().includes(q)).slice(0, 7)
+  }, [searchQuery])
 
   const active = moduleList.find(m => m.key === state.route) || moduleList[0]
   const ActiveIcon = active.icon
@@ -142,28 +185,49 @@ function App() {
         <header className="topbar">
           <button className="mobile-menu" onClick={() => update({ sidebarOpen: true })}><Menu size={21}/></button>
           <div className="page-title"><ActiveIcon size={20}/><div><strong>{active.label}</strong><span>{active.hint}</span></div></div>
-          <div className="search" data-tour="search"><Search size={17}/><input placeholder="Search records, clients, requests..." /></div>
-          <button className="top-pill"><CalendarDays size={16}/> July 2026</button>
-          <button className="notification"><Bell size={18}/><i>{state.notices}</i></button>
+          <div className="search" data-tour="search">
+            <Search size={17}/>
+            <input
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              onFocus={() => searchQuery && setSearchQuery(searchQuery)}
+              placeholder="Search records, clients, requests..."
+            />
+            {searchQuery && <button className="clear-search" onClick={() => setSearchQuery('')}><X size={15}/></button>}
+            {searchQuery && <div className="search-popover">
+              {searchResults.length ? searchResults.map((item, i) => <button key={i} onClick={() => { navigate(item.route); setSearchQuery(''); addActivity(`Opened ${item.title} from search.`) }}>
+                <strong>{item.title}</strong><span>{item.meta}</span>
+              </button>) : <div className="empty-popover">No matching sample records found.</div>}
+            </div>}
+          </div>
+          <button className="top-pill" onClick={cycleMonth} title="Click to cycle demo period"><CalendarDays size={16}/> {state.month || 'July 2026'}</button>
+          <div className="notification-wrap">
+            <button className="notification" onClick={() => setNotificationsOpen(v => !v)}><Bell size={18}/>{state.notices > 0 && <i>{state.notices}</i>}</button>
+            {notificationsOpen && <div className="notification-panel">
+              <div className="popover-head"><b>Notifications</b><button onClick={() => { update({ notices: 0 }); addActivity('Notifications marked as read.'); setNotificationsOpen(false) }}>Mark read</button></div>
+              {notificationSeed.map((note, i) => <div className="note-item" key={note}><small>{i + 1} min ago</small><span>{note}</span></div>)}
+            </div>}
+          </div>
         </header>
 
         <main className="content-area">
-          <PageHeader active={active} onTour={() => setTour(true)} onReset={() => update(initialState())}/>
+          <PageHeader active={active} onTour={() => setTour(true)} onReset={() => { update(initialState()); addActivity('Demo data reset to default sample state.') }}/>
           {state.route === 'dashboard' && <Dashboard state={state} addActivity={addActivity} />}
           {state.route === 'crm' && <CrmPage addActivity={addActivity} />}
-          {state.route === 'projects' && <ProjectsPage />}
-          {state.route === 'inventory' && <InventoryPage />}
+          {state.route === 'projects' && <ProjectsPage addActivity={addActivity} />}
+          {state.route === 'inventory' && <InventoryPage addActivity={addActivity} />}
           {state.route === 'purchasing' && <PurchasingPage addActivity={addActivity} />}
-          {state.route === 'sales' && <SalesPage />}
-          {state.route === 'accounting' && <AccountingPage />}
-          {state.route === 'hr' && <HrPage />}
-          {state.route === 'reports' && <ReportsPage />}
+          {state.route === 'sales' && <SalesPage addActivity={addActivity} />}
+          {state.route === 'accounting' && <AccountingPage addActivity={addActivity} />}
+          {state.route === 'hr' && <HrPage addActivity={addActivity} />}
+          {state.route === 'reports' && <ReportsPage addActivity={addActivity} />}
         </main>
       </div>
 
       {state.sidebarOpen && <button className="overlay" onClick={() => update({ sidebarOpen: false })} />}
       <button className="floating-tour" onClick={() => setTour(true)}><Gauge size={17}/> Guide</button>
-      {tour && <Tutorial onClose={() => setTour(false)} navigate={navigate}/>} 
+      {tour && <Tutorial onClose={() => setTour(false)} navigate={navigate}/>}
+      {toast && <div className="demo-toast"><CheckCircle2 size={17}/>{toast}</div>}
       <Analytics />
     </div>
   )
@@ -220,19 +284,29 @@ function Dashboard({ state, addActivity }) {
 function CrmPage({ addActivity }) {
   return <div className="two-column">
     <Panel title="LeadDesk" subtitle="Neutral CRM workspace preview" className="span-2" tourId="module-main"><DataTable headers={['Client', 'Owner', 'Stage', 'Value', 'Priority']} rows={leads.map(l => [l.company, l.owner, l.stage, l.value, l.status])}/></Panel>
-    <Panel title="Quick Actions" subtitle="Common CRM actions"><button className="primary-action" onClick={() => addActivity('New sample lead added to CRM.')}>Add Sample Lead</button><button className="soft-action">Create Follow-up</button><button className="soft-action">Generate Proposal</button></Panel>
+    <Panel title="Quick Actions" subtitle="Common CRM actions">
+      <button className="primary-action" onClick={() => addActivity('New sample lead added to CRM.')}>Add Sample Lead</button>
+      <button className="soft-action" onClick={() => addActivity('Follow-up task created for sample lead.')}>Create Follow-up</button>
+      <button className="soft-action" onClick={() => addActivity('Proposal preview generated from CRM lead.')}>Generate Proposal</button>
+    </Panel>
   </div>
 }
 
-function ProjectsPage(){return <div className="two-column"><Panel title="Project Board" subtitle="Delivery overview" className="span-2" tourId="module-main"><ProgressList items={projects}/></Panel><Panel title="Tasks Today" subtitle="Sample task queue"><List rows={[{a:'Prepare quotation',b:'Due today'},{a:'Review documents',b:'2 pending'},{a:'Update milestone',b:'Active'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/></Panel></div>}
-function InventoryPage(){return <div className="two-column"><Panel title="Inventory List" subtitle="Warehouse and stock movement" className="span-2" tourId="module-main"><DataTable headers={['SKU','Item','Warehouse','Qty','Min']} rows={stock.map(s=>[s.sku,s.item,s.warehouse,s.qty,s.min])}/></Panel><Panel title="Movement Preview" subtitle="Sample transactions"><List rows={[{a:'Stock In',b:'25 units received'},{a:'Transfer',b:'Main → Branch'},{a:'Adjustment',b:'Count verified'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/></Panel></div>}
-function PurchasingPage({addActivity}){return <div className="two-column"><Panel title="Purchase Requests" subtitle="Approval and procurement queue" className="span-2" tourId="module-main"><DataTable headers={['Type','Reference','Requester','Amount','Status']} rows={approvals.map(a=>[a.type,a.ref,a.requester,a.amount,a.status])}/></Panel><Panel title="Procurement Actions" subtitle="Demo controls"><button className="primary-action" onClick={()=>addActivity('Purchase order generated from sample request.')}>Create Sample PO</button><button className="soft-action">Receive Items</button></Panel></div>}
-function SalesPage(){return <div className="two-column"><Panel title="Sales Register" subtitle="POS, invoices, and collections" className="span-2" tourId="module-main"><DataTable headers={['Ref','Type','Customer','Amount','Status']} rows={transactions.map(t=>[t.ref,t.type,t.party,t.amount,t.status])}/></Panel><Panel title="Sales Summary" subtitle="Today"><Metric label="Collections" value="₱84.5K" note="Sample figure" icon={CreditCard}/></Panel></div>}
-function AccountingPage(){return <div className="two-column"><Panel title="Accounting Overview" subtitle="Cash movement and open items" className="span-2" tourId="module-main"><DataTable headers={['Ref','Type','Party','Amount','Status']} rows={transactions.map(t=>[t.ref,t.type,t.party,t.amount,t.status])}/></Panel><Panel title="Reports Ready" subtitle="Preview"><button className="soft-action">Trial Balance</button><button className="soft-action">Income Statement</button><button className="soft-action">Balance Sheet</button></Panel></div>}
-function HrPage(){return <div className="two-column"><Panel title="People Operations" subtitle="Attendance, leave, and payroll preview" className="span-2" tourId="module-main"><DataTable headers={['Name','Department','Status','Note']} rows={people.map(p=>[p.name,p.dept,p.status,p.note])}/></Panel><Panel title="HR Actions" subtitle="Sample workflow"><button className="soft-action">File Leave</button><button className="soft-action">View Payroll</button><button className="soft-action">Evaluation Center</button></Panel></div>}
-function ReportsPage(){return <div className="two-column"><Panel title="Management Reports" subtitle="Business snapshots" tourId="module-main"><div className="report-grid"><Metric label="Revenue" value="₱84.5K" note="Today" icon={BarChart3}/><Metric label="Projects" value="9" note="Ongoing" icon={ClipboardList}/><Metric label="Stock Alerts" value="24" note="Low stock" icon={Boxes}/><Metric label="Employees" value="42" note="Sample count" icon={Users}/></div></Panel><Panel title="Report List" subtitle="Available previews"><List rows={[{a:'Sales Summary',b:'Daily'},{a:'Inventory Valuation',b:'Warehouse'},{a:'HR Attendance',b:'Cutoff'},{a:'Accounting Snapshot',b:'Monthly'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/></Panel></div>}
+function ProjectsPage({ addActivity }){return <div className="two-column"><Panel title="Project Board" subtitle="Delivery overview" className="span-2" tourId="module-main"><ProgressList items={projects}/></Panel><Panel title="Tasks Today" subtitle="Sample task queue"><List rows={[{a:'Prepare quotation',b:'Due today'},{a:'Review documents',b:'2 pending'},{a:'Update milestone',b:'Active'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/><button className="primary-action" onClick={()=>addActivity('Project milestone updated in demo mode.')}>Update Milestone</button><button className="soft-action" onClick={()=>addActivity('Task queue filtered to today\'s activities.')}>Filter Today</button></Panel></div>}
+function InventoryPage({ addActivity }){return <div className="two-column"><Panel title="Inventory List" subtitle="Warehouse and stock movement" className="span-2" tourId="module-main"><DataTable headers={['SKU','Item','Warehouse','Qty','Min']} rows={stock.map(s=>[s.sku,s.item,s.warehouse,s.qty,s.min])}/></Panel><Panel title="Movement Preview" subtitle="Sample transactions"><List rows={[{a:'Stock In',b:'25 units received'},{a:'Transfer',b:'Main → Branch'},{a:'Adjustment',b:'Count verified'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/><button className="primary-action" onClick={()=>addActivity('Stock-in transaction simulated successfully.')}>Simulate Stock In</button><button className="soft-action" onClick={()=>addActivity('Low-stock watchlist refreshed.')}>Refresh Alerts</button></Panel></div>}
+function PurchasingPage({addActivity}){return <div className="two-column"><Panel title="Purchase Requests" subtitle="Approval and procurement queue" className="span-2" tourId="module-main"><DataTable headers={['Type','Reference','Requester','Amount','Status']} rows={approvals.map(a=>[a.type,a.ref,a.requester,a.amount,a.status])}/></Panel><Panel title="Procurement Actions" subtitle="Demo controls"><button className="primary-action" onClick={()=>addActivity('Purchase order generated from sample request.')}>Create Sample PO</button><button className="soft-action" onClick={()=>addActivity('Receiving screen opened for sample purchase order.')}>Receive Items</button><button className="soft-action" onClick={()=>addActivity('Approval queue refreshed.')}>Refresh Queue</button></Panel></div>}
+function SalesPage({ addActivity }){return <div className="two-column"><Panel title="Sales Register" subtitle="POS, invoices, and collections" className="span-2" tourId="module-main"><DataTable headers={['Ref','Type','Customer','Amount','Status']} rows={transactions.map(t=>[t.ref,t.type,t.party,t.amount,t.status])}/></Panel><Panel title="Sales Summary" subtitle="Today"><Metric label="Collections" value="₱84.5K" note="Sample figure" icon={CreditCard}/><button className="primary-action" onClick={()=>addActivity('Sample sales receipt posted.')}>Post Receipt</button><button className="soft-action" onClick={()=>addActivity('Invoice preview opened.')}>Preview Invoice</button></Panel></div>}
+function AccountingPage({ addActivity }){return <div className="two-column"><Panel title="Accounting Overview" subtitle="Cash movement and open items" className="span-2" tourId="module-main"><DataTable headers={['Ref','Type','Party','Amount','Status']} rows={transactions.map(t=>[t.ref,t.type,t.party,t.amount,t.status])}/></Panel><Panel title="Reports Ready" subtitle="Preview"><button className="soft-action" onClick={()=>addActivity('Trial Balance preview opened.')}>Trial Balance</button><button className="soft-action" onClick={()=>addActivity('Income Statement preview opened.')}>Income Statement</button><button className="soft-action" onClick={()=>addActivity('Balance Sheet preview opened.')}>Balance Sheet</button></Panel></div>}
+function HrPage({ addActivity }){return <div className="two-column"><Panel title="People Operations" subtitle="Attendance, leave, and payroll preview" className="span-2" tourId="module-main"><DataTable headers={['Name','Department','Status','Note']} rows={people.map(p=>[p.name,p.dept,p.status,p.note])}/></Panel><Panel title="HR Actions" subtitle="Sample workflow"><button className="soft-action" onClick={()=>addActivity('Leave filing form opened in preview mode.')}>File Leave</button><button className="soft-action" onClick={()=>addActivity('Payslip preview opened.')}>View Payroll</button><button className="soft-action" onClick={()=>addActivity('Evaluation center preview opened.')}>Evaluation Center</button></Panel></div>}
+function ReportsPage({ addActivity }){return <div className="two-column"><Panel title="Management Reports" subtitle="Business snapshots" tourId="module-main"><div className="report-grid"><Metric label="Revenue" value="₱84.5K" note="Today" icon={BarChart3}/><Metric label="Projects" value="9" note="Ongoing" icon={ClipboardList}/><Metric label="Stock Alerts" value="24" note="Low stock" icon={Boxes}/><Metric label="Employees" value="42" note="Sample count" icon={Users}/></div><button className="primary-action" onClick={()=>addActivity('Management report generated from sample data.')}>Generate Report</button></Panel><Panel title="Report List" subtitle="Available previews"><List rows={[{a:'Sales Summary',b:'Daily'},{a:'Inventory Valuation',b:'Warehouse'},{a:'HR Attendance',b:'Cutoff'},{a:'Accounting Snapshot',b:'Monthly'}]} render={r=><><strong>{r.a}</strong><span>{r.b}</span></>}/><button className="soft-action" onClick={()=>addActivity('Report list exported as sample preview.')}>Export Preview</button></Panel></div>}
 
-function Panel({ title, subtitle, children, className='', tourId }) { return <section data-tour={tourId || undefined} className={`panel ${className}`}><div className="panel-head"><div><h3>{title}</h3><p>{subtitle}</p></div><button><ChevronDown size={16}/></button></div>{children}</section> }
+function Panel({ title, subtitle, children, className='', tourId }) {
+  const [collapsed, setCollapsed] = useState(false)
+  return <section data-tour={tourId || undefined} className={`panel ${className} ${collapsed ? 'collapsed' : ''}`}>
+    <div className="panel-head"><div><h3>{title}</h3><p>{subtitle}</p></div><button onClick={() => setCollapsed(v => !v)} title={collapsed ? 'Expand section' : 'Collapse section'}><ChevronDown size={16}/></button></div>
+    {!collapsed && children}
+  </section>
+}
 function Metric({ label, value, note, icon: Icon }) { return <div className="metric"><Icon size={20}/><strong>{value}</strong><span>{label}</span><small>{note}</small></div> }
 function List({ rows, render }) { return <div className="list-view">{rows.map((row,i)=><div className="list-row" key={i}>{render(row)}</div>)}</div> }
 function ProgressList({ items }) { return <div className="progress-list">{items.map(p=><div className="progress-row" key={p.name}><div><strong>{p.name}</strong><span>{p.client} • Due {p.due}</span></div><b>{p.progress}%</b><i><em style={{width:`${p.progress}%`}} /></i></div>)}</div> }
